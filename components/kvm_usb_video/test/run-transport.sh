@@ -41,5 +41,6 @@ awk '
 ' "$here/../../kvm_hid/usb_hid.c" > "$out/reconnect.inc"
 cc -std=c11 -Wall -Wextra -Werror -I "$out" -I "$tinyusb" -I "$here/../include" \
     -I "$here/../../kvm_hid" -I "$here/../../kvm_config/include" \
-    "$here/test_usb_video_descriptors.c" "$here/../../kvm_config/usb_budget.c" -o "$out/test_descriptors"
+    "$here/test_usb_video_descriptors.c" "$here/../../kvm_config/usb_budget.c" \
+    "$here/../../kvm_config/kvm_usb_profiles.c" -o "$out/test_descriptors"
 "$out/test_descriptors"

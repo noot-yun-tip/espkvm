@@ -25,6 +25,15 @@ size_t xid_iface_desc(uint8_t *out, uint8_t ep_in, uint8_t ep_out)
     abort();
 }
 
+#include "kvm_usb_profiles.h"
+
+/* The descriptor builder reads the active USB profile; these tests use the first. */
+static int32_t kvm_setting_int(const char *key)
+{
+    (void)key;
+    return 0;
+}
+
 #include "config_descriptor.inc"
 
 typedef void *esp_timer_handle_t;
@@ -258,6 +267,10 @@ static void check(bool fs, bool keyboard, pad_mode_t pad, bool media, bool tools
 
 int main(void)
 {
+    /* Set by the HID callbacks, which this extract leaves out. */
+    (void)s_kbd_rep_desc;
+    (void)s_extra_desc;
+    (void)s_extra_inst;
     for (unsigned fs = 0; fs <= 1; ++fs) {
         check(fs, false, PAD_OFF, false, false, false, false);
         check(fs, false, PAD_OFF, false, true, false, false);
