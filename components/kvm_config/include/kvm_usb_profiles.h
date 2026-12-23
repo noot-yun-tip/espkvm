@@ -10,13 +10,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define KVM_USB_PROFILE_COUNT 4
+#define KVM_USB_PROFILE_COUNT 6
 
 typedef struct {
     const char *id;
     const char *label;
     uint16_t vid;
     uint16_t pid;
+    uint16_t bcd_device;
     const char *manufacturer;
     const char *product;
 } kvm_usb_profile_t;

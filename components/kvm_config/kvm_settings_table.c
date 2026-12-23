@@ -1967,8 +1967,6 @@ static const kvm_setting_t s_settings[] = {
         .min = 0, .max = KVM_USB_PROFILE_COUNT - 1,
 #if CONFIG_KVM_USB_ROLE_KEYBOARD
         .def = 1,
-#elif CONFIG_KVM_USB_ROLE_MOUSE
-        .def = 3,
 #else
         .def = 0,
 #endif

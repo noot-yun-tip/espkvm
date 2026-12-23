@@ -2607,6 +2607,7 @@ esp_err_t usb_hid_init(void)
     }
     s_kvm_device_desc.idVendor = profile->vid;
     s_kvm_device_desc.idProduct = profile->pid;
+    s_kvm_device_desc.bcdDevice = profile->bcd_device;
     tusb_cfg.descriptor.device = &s_kvm_device_desc;
     static tusb_desc_device_t xinput_dev, hori_dev;
     if (s_pad != PAD_OFF && s_pad_kind == PAD_HORI) {
@@ -2711,13 +2712,10 @@ esp_err_t usb_hid_init(void)
 #endif
     tud_disconnect();
 #if (TUD_OPT_HIGH_SPEED)
-    if (s_kbd_only || s_pad == PAD_ALONE) {
-        /* Full speed (USB 1.1) on the high-speed port. TinyUSB always asks this
-         * PHY for high speed, so set the controller's device speed ourselves
-         * while detached; nothing rewrites it later. 1 = full speed on a HS PHY.
-         * The pad alone runs at full speed because the real one does. */
-        USB_DWC_HS.dcfg_reg.devspd = 1;
-    }
+    /* The profiles are full-speed USB 1.1 dongles. TinyUSB always asks this PHY
+     * for high speed, so set the controller's device speed ourselves while
+     * detached; nothing rewrites it later. 1 = full speed on a HS PHY. */
+    USB_DWC_HS.dcfg_reg.devspd = 1;
 #endif
     vTaskDelay(pdMS_TO_TICKS(USB_REATTACH_MS));
     if (finish_initial_reattach()) {
