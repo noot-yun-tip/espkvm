@@ -1957,7 +1957,7 @@ static const kvm_setting_t s_settings[] = {
         .help = "What the target's device list calls this device. \"Plain\": Generic USB "
                 "Device, USB Disk, USB Speaker. \"Custom\": names and USB IDs of your own. "
                 "Takes effect after a restart.",
-        .min = 0, .max = ENUM_MAX(s_usbname_choices), .def = 0, .choices = s_usbname_choices,
+        .min = 0, .max = ENUM_MAX(s_usbname_choices), .def = 1, .choices = s_usbname_choices,
         .requires_cap = KVM_CAP_HID, .flags = KVM_SF_REBOOT, .labels = s_usbname_labels,
     },
     {
@@ -2008,7 +2008,7 @@ static const kvm_setting_t s_settings[] = {
                 "named HDMI, with no product code or serial number. \"Custom\": a name and "
                 "codes of your own. A change makes it a new monitor to the target, which may "
                 "then pick another resolution. Takes effect after a restart.",
-        .min = 0, .max = ENUM_MAX(s_edidid_choices), .def = 0, .choices = s_edidid_choices,
+        .min = 0, .max = ENUM_MAX(s_edidid_choices), .def = 1, .choices = s_edidid_choices,
         .requires_cap = KVM_CAP_EDID, .flags = KVM_SF_REBOOT, .labels = s_edidid_labels,
     },
     {
