@@ -287,6 +287,10 @@ jobs:
       # The console is embedded in the firmware as a gzip blob (identical for
       # every board). Building it here rather than trusting the committed copy
       # means the image always carries the interface that matches its sources.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /usr/local/share/chromium /usr/share/swift /usr/local/.ghcup
+
       - name: Build the console
         working-directory: web
         run: |

@@ -32,7 +32,8 @@ if [ -f "$cjson/cJSON.c" ] && [ -f "$cjson/cJSON.h" ]; then
     cc -std=gnu11 -pthread -Wall -Wextra -O2 -I "$here/stub" -I "$here/.." -I "$here/../include" \
        -I "$here/../../kvm_board/include" -I "$cjson" \
        "$here/test_profiles.c" "$here/fake_nvs.c" "$here/../kvm_settings.c" \
-       "$here/../kvm_settings_table.c" "$here/../kvm_profiles.c" "$here/../profile_match.c" \
+       "$here/../kvm_settings_table.c" "$here/../kvm_usb_profiles.c" "$here/../kvm_display_profiles.c" \
+       "$here/../kvm_profiles.c" "$here/../profile_match.c" \
        "$here/../pin_conflict.c" "$here/../usb_budget.c" "$cjson/cJSON.c" -o "$out/test_profiles"
     "$out/test_profiles"
 else
