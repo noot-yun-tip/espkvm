@@ -1384,6 +1384,13 @@ static const kvm_setting_t s_settings[] = {
         .flags = KVM_SF_REBOOT,
     },
     {
+        .key = "net_mac", .section = "network", .group = "Address", .type = KVM_VT_STR,
+        .title = "MAC address",
+        .help = "Optional six hex octets separated by colons, for example 3c:22:fb:12:34:56. "
+                "Empty uses the chip's own MAC. Takes effect after a restart.",
+        .def_str = "", .max_len = 17, .requires_cap = -1, .flags = KVM_SF_REBOOT,
+    },
+    {
         .key = "net_mdns_ident", .section = "network", .group = "Address", .type = KVM_VT_BOOL,
         .title = "Say on the network that this is an ESP-KVM",
         .help = "Adds the product and the board to the mDNS announcement, and an "
