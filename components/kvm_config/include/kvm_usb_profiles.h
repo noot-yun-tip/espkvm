@@ -28,6 +28,7 @@ typedef struct {
     uint16_t max_power_ma;
     bool remote_wakeup;
     kvm_usb_serial_t serial;
+    uint8_t layout; /* 0 generic, 1 Logitech Bolt, 2 NuPhy Air75 */
     const char *manufacturer;
     const char *product;
 } kvm_usb_profile_t;
