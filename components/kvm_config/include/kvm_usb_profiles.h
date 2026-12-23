@@ -11,7 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define KVM_USB_PROFILE_COUNT 8
+#define KVM_USB_PROFILE_COUNT 12
 
 typedef struct {
     const char *id;
