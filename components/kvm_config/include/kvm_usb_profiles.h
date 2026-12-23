@@ -1,0 +1,27 @@
+/*
+ * SPDX-FileCopyrightText: 2026 ESP-KVM contributors
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * The USB identities the target can see. The order matches the usb_profile
+ * setting choices and the kvm_usb_profile_ids / labels arrays below.
+ */
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+#define KVM_USB_PROFILE_COUNT 4
+
+typedef struct {
+    const char *id;
+    const char *label;
+    uint16_t vid;
+    uint16_t pid;
+    const char *manufacturer;
+    const char *product;
+} kvm_usb_profile_t;
+
+extern const char *const kvm_usb_profile_ids[KVM_USB_PROFILE_COUNT];
+extern const char *const kvm_usb_profile_labels[KVM_USB_PROFILE_COUNT];
+
+const kvm_usb_profile_t *kvm_usb_profile(size_t index);

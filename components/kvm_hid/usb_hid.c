@@ -39,6 +39,7 @@
 #include "esp_heap_caps.h"
 #include "kvm_caps.h"
 #include "kvm_settings.h"
+#include "kvm_usb_profiles.h"
 #include "kvm_media.h"
 #include "mmc.h"
 #include "xinput.h"
@@ -2415,43 +2416,6 @@ void usb_hid_release_console(void)
     }
 }
 
-/* Printable ASCII only: SCSI names allow nothing else, and a host shows the
- * rest badly. Empty after that gives @p def. */
-static void ascii_copy(char *dst, size_t cap, const char *src, const char *def)
-{
-    size_t n = 0;
-    for (; *src && n + 1 < cap; src++) {
-        if (*src >= 0x20 && *src <= 0x7e) {
-            dst[n++] = *src;
-        }
-    }
-    dst[n] = '\0';
-    while (n > 0 && dst[n - 1] == ' ') {
-        dst[--n] = '\0';
-    }
-    if (n == 0) {
-        strlcpy(dst, def, cap);
-    }
-}
-
-/* A USB ID as 4 hex digits, "0x" allowed. Empty, zero or junk: false. */
-static bool parse_usb_id(const char *s, uint16_t *out)
-{
-    if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) {
-        s += 2;
-    }
-    char *end;
-    const unsigned long v = strtoul(s, &end, 16);
-    if (end == s || *end != '\0' || v == 0 || v > 0xFFFF) {
-        if (*s) {
-            ESP_LOGW(TAG, "USB ID '%s' is not 4 hex digits, keeping the default", s);
-        }
-        return false;
-    }
-    *out = (uint16_t)v;
-    return true;
-}
-
 /*
  * The pointer mode changed: the port's one pointer turns into the other kind.
  * That is a new descriptor, so the target sees the device unplugged for a
@@ -2497,6 +2461,24 @@ static void on_setting(const char *key, void *user)
              rel ? "relative" : "absolute");
 }
 
+/* A serial of the device's own: the first 12 hex digits of the install id,
+ * which is generated once and kept in NVS across settings resets. */
+static const char *usb_serial(void)
+{
+    static char serial[13];
+    char id[KVM_INSTALL_ID_LEN + 1];
+    kvm_install_id(id);
+    for (size_t i = 0; i < 12; i++) {
+        char c = id[i] ? id[i] : '0';
+        if (c >= 'a' && c <= 'f') {
+            c = (char)(c - 'a' + 'A');
+        }
+        serial[i] = c;
+    }
+    serial[12] = '\0';
+    return serial;
+}
+
 esp_err_t usb_hid_init(void)
 {
     if (s_hid_q) {
@@ -2509,74 +2491,36 @@ esp_err_t usb_hid_init(void)
     ESP_RETURN_ON_FALSE(s_hid_q, ESP_ERR_NO_MEM, TAG, "queue");
 
     /*
-     * Decide which optional USB functions to expose before the descriptor is
-     * built. Mass storage is off unless the operator turned it on, so the device
-     * is a plain keyboard and mouse by default and only claims the extra
-     * endpoints when virtual media is actually wanted.
+     * The USB device is HID only: the build role picks a keyboard, a relative
+     * mouse or both. No gamepad, storage, serial, speaker or USB network.
      */
 #if CONFIG_KVM_USB_ROLE_MOUSE
     s_mouse_only = true;
 #endif
-    /* off, switch, switch_alone, xinput, xinput_alone, xbox (always alone) */
-    const int32_t pad_setting = s_mouse_only ? 0 : kvm_setting_int("usb_pad");
-    s_pad = pad_setting == 1 || pad_setting == 3                       ? PAD_ADDED
-            : pad_setting == 2 || pad_setting == 4 || pad_setting == 5 ? PAD_ALONE
-                                                                       : PAD_OFF;
-    s_pad_kind = pad_setting == 5 ? PAD_XID : pad_setting >= 3 ? PAD_XINPUT : PAD_HORI;
-    s_kbd_only = s_pad != PAD_ALONE && kvm_setting_bool("usb_legacy");
 #if CONFIG_KVM_USB_ROLE_KEYBOARD
     s_kbd_only = true;
 #endif
-    if (s_kbd_only) {
-        s_pad = PAD_OFF; /* an old BIOS gets the keyboard and nothing else */
-    }
-    if (s_pad == PAD_ALONE) {
-        s_inst[FN_KBD] = s_inst[FN_PTR] = -1;
-        s_inst[FN_PAD] = 0;
-    } else if (s_mouse_only) {
+    s_pad = PAD_OFF;
+    s_pad_kind = PAD_HORI;
+    if (s_mouse_only) {
         s_inst[FN_KBD] = s_inst[FN_PAD] = -1;
         s_inst[FN_PTR] = 0;
     } else if (s_kbd_only) {
         s_inst[FN_PTR] = s_inst[FN_PAD] = -1;
-    } else if (s_pad == PAD_ADDED) {
-        s_inst[FN_PAD] = ITF_PAD_ADDED;
     }
-    if (s_pad_kind != PAD_HORI) {
-        /* Not a HID instance: its own class driver (xinput.c). */
-        s_inst[FN_PAD] = -1;
+    xinput_enable(false, false);
+    /* Keep the value the console reads in step with the forced relative mode. */
+    if (kvm_setting_int("mouse_mode") != 1) {
+        (void)kvm_setting_set_int("mouse_mode", 1);
     }
-    xinput_enable(s_pad != PAD_OFF && s_pad_kind != PAD_HORI, s_pad_kind == PAD_XID);
-    atomic_store(&s_rel_mode,
-                 s_mouse_only || (!s_kbd_only && s_pad != PAD_ALONE &&
-                                  kvm_setting_int("mouse_mode") == 1));
+    atomic_store(&s_rel_mode, !s_kbd_only);
     xinput_set_done_cb(xinput_done);
-    /* usb_serial: 0 off, 1 the serial console, 2 ESP-KVM Tools. */
-    const int32_t serial_mode = kvm_setting_int("usb_serial");
-    /*
-     * The settings refuse a set that does not fit the port, but a stored one
-     * can still be over: an older firmware allowed it, or a profile brought
-     * it. Then the lowest on usb_budget_trim's list step aside, and the
-     * keyboard and mice always stay.
-     */
-    uint32_t dropped;
-    uint32_t fns = kvm_usb_budget_trim(
-        kvm_usb_fns_from_settings(kvm_setting_bool("usb_legacy"), (int)pad_setting,
-                                  kvm_setting_bool("msc_enable"), serial_mode,
-                                  CFG_TUD_AUDIO && kvm_setting_bool("aud_usb"),
-                                  USB_VIDEO_BUILT,
-                                  /* Never with the login off, however it was
-                                   * set: the target would get the console. */
-                                  CFG_TUD_NCM && kvm_setting_bool("usb_net") &&
-                                      kvm_setting_bool("sec_auth"),
-                                  atomic_load(&s_rel_mode)),
-        true, &dropped);
-    /* The build's role wins over the stored USB settings. */
+    const uint32_t dropped = 0;
+    uint32_t fns = KVM_USB_FN_BIT(KVM_USB_FN_KEYBOARD) | KVM_USB_FN_BIT(KVM_USB_FN_REL_MOUSE);
     if (s_kbd_only) {
         fns = KVM_USB_FN_BIT(KVM_USB_FN_KEYBOARD);
-        dropped = 0;
     } else if (s_mouse_only) {
         fns = KVM_USB_FN_BIT(KVM_USB_FN_REL_MOUSE);
-        dropped = 0;
     }
     s_fns_on = fns;
     s_fns_left_out = dropped;
@@ -2597,37 +2541,13 @@ esp_err_t usb_hid_init(void)
     }
     /* The names the target lists. ESP-KVM Tools finds its port by the USB
      * IDs, not by these. */
-    s_usb_name = kvm_setting_int("usb_name");
-    static char cust_mfr[33], cust_product[33], cust_serial[33];
-    if (s_usb_name == USB_NAME_CUSTOM) {
-        ascii_copy(cust_mfr, sizeof(cust_mfr), kvm_setting_str("usb_mfr"), "ESP-KVM");
-        ascii_copy(cust_product, sizeof(cust_product), kvm_setting_str("usb_product"), "ESP-KVM");
-        ascii_copy(cust_serial, sizeof(cust_serial), kvm_setting_str("usb_sn"), "");
-        snprintf(s_msc_cust_vendor, sizeof(s_msc_cust_vendor), "%-8.8s", cust_mfr);
-        snprintf(s_msc_cust_product, sizeof(s_msc_cust_product), "%-16.16s", cust_product);
-        s_string_descriptor[1] = cust_mfr;
-        s_string_descriptor[2] = cust_product;
-    } else if (s_usb_name == USB_NAME_PLAIN) {
-        s_string_descriptor[1] = "Generic";
-        s_string_descriptor[2] = "USB Device";
-    }
-    if (s_usb_name != USB_NAME_ESPKVM) {
-        s_string_descriptor[STR_CDC] = "USB Serial";
-        s_string_descriptor[STR_AUDIO] = "USB Speaker";
-    } else if (serial_mode == 2) {
-        s_string_descriptor[STR_CDC] = "ESP-KVM Tools";
-    }
-    /* A serial number of its own, from the MAC: with "0" on every device, two
-     * of them on one computer looked like one device to Windows. */
-    static char usb_serial[13];
-    uint8_t mac[6];
-    if (cust_serial[0]) {
-        s_string_descriptor[3] = cust_serial;
-    } else if (esp_efuse_mac_get_default(mac) == ESP_OK) {
-        snprintf(usb_serial, sizeof(usb_serial), "%02X%02X%02X%02X%02X%02X", mac[0], mac[1], mac[2],
-                 mac[3], mac[4], mac[5]);
-        s_string_descriptor[3] = usb_serial;
-    }
+    s_usb_name = USB_NAME_PLAIN;
+    const kvm_usb_profile_t *profile = kvm_usb_profile((size_t)kvm_setting_int("usb_profile"));
+    s_string_descriptor[1] = profile->manufacturer;
+    s_string_descriptor[2] = profile->product;
+    s_string_descriptor[3] = usb_serial();
+    snprintf(s_msc_cust_vendor, sizeof(s_msc_cust_vendor), "%-8.8s", profile->manufacturer);
+    snprintf(s_msc_cust_product, sizeof(s_msc_cust_product), "%-16.16s", profile->product);
     /* The speaker: not on the old-BIOS keyboard or a pad alone, which must
      * look like the real thing. */
     const bool with_audio = fns & KVM_USB_FN_BIT(KVM_USB_FN_SPEAKER);
@@ -2685,16 +2605,8 @@ esp_err_t usb_hid_init(void)
                                       (with_audio ? KVM_USB_PID_AUDIO_BIT : 0) |
                                       (with_net ? KVM_USB_PID_NET_BIT : 0);
     }
-    if (s_usb_name == USB_NAME_CUSTOM) {
-        /* The operator's own IDs, the same for every set of interfaces. */
-        uint16_t id;
-        if (parse_usb_id(kvm_setting_str("usb_vid"), &id)) {
-            s_kvm_device_desc.idVendor = id;
-        }
-        if (parse_usb_id(kvm_setting_str("usb_pid"), &id)) {
-            s_kvm_device_desc.idProduct = id;
-        }
-    }
+    s_kvm_device_desc.idVendor = profile->vid;
+    s_kvm_device_desc.idProduct = profile->pid;
     tusb_cfg.descriptor.device = &s_kvm_device_desc;
     static tusb_desc_device_t xinput_dev, hori_dev;
     if (s_pad != PAD_OFF && s_pad_kind == PAD_HORI) {

@@ -8,6 +8,7 @@ idf_component_register(
         "profile_match.c"
         "pin_conflict.c"
         "usb_budget.c"
+        "kvm_usb_profiles.c"
         "kvm_task.c"
     INCLUDE_DIRS "include"
     REQUIRES

@@ -688,44 +688,10 @@ static void mode_name(char *out, size_t len, uint32_t w, uint32_t h, const kvm_b
  * the EDID's format stays at the built-in value. */
 static void edid_id_from_settings(kvm_bridge_edid_id_t *id)
 {
+    /* Always the plain HDMI identity: no product name or serial that points at the KVM. */
     memset(id, 0, sizeof(*id));
-    const int32_t mode = kvm_setting_int("edid_ident");
-    if (mode == 1) { /* Plain */
-        strlcpy(id->name, "HDMI", sizeof(id->name));
-        id->has_product = id->has_serial = true;
-        return;
-    }
-    if (mode != 2) {
-        return;
-    }
-    const char *m = kvm_setting_str("edid_mfr");
-    if (strlen(m) == 3 && isalpha((unsigned char)m[0]) && isalpha((unsigned char)m[1]) &&
-        isalpha((unsigned char)m[2])) {
-        for (int i = 0; i < 3; i++) {
-            id->mfr[i] = (char)toupper((unsigned char)m[i]);
-        }
-    } else if (m[0]) {
-        ESP_LOGW(CAPTURE_LOG_TAG, "monitor maker '%s' is not 3 letters, keeping ESP", m);
-    }
-    size_t n = 0;
-    for (const char *c = kvm_setting_str("edid_name"); *c && n < 13; c++) {
-        if (*c >= 0x20 && *c <= 0x7e) {
-            id->name[n++] = *c;
-        }
-    }
-    char *end;
-    const char *p = kvm_setting_str("edid_product");
-    const unsigned long prod = strtoul(p, &end, 16);
-    if (*p && *end == '\0' && prod <= 0xFFFF) {
-        id->product = (uint16_t)prod;
-        id->has_product = true;
-    }
-    const char *sn = kvm_setting_str("edid_serial");
-    const unsigned long long ser = strtoull(sn, &end, 10);
-    if (*sn && *end == '\0' && ser <= 0xFFFFFFFFull) {
-        id->serial = (uint32_t)ser;
-        id->has_serial = true;
-    }
+    strlcpy(id->name, "HDMI", sizeof(id->name));
+    id->has_product = id->has_serial = true;
 }
 
 capture_ctx_t *capture_hw_init_start(void)

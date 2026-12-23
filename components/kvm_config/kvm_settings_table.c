@@ -523,6 +523,7 @@ static const kvm_setting_t s_settings[] = {
     },
     {
         .key = "mouse_mode", .section = "input", .group = "Pointer", .type = KVM_VT_ENUM,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
         .title = "Pointer mode",
         .help = "Absolute puts the target's cursor exactly where you click and is "
                 "the right choice almost always. Relative is for software that "
@@ -623,6 +624,7 @@ static const kvm_setting_t s_settings[] = {
 
     {
         .key = "usb_legacy", .section = "input", .group = "Target", .type = KVM_VT_BOOL,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
         .title = "Old BIOS keyboard",
         .help = "For an old BIOS that does not see the keyboard. The target then gets one "
                 "plain keyboard at USB 1.1 speed, the way a real keyboard looks. The mouse, "
@@ -632,6 +634,7 @@ static const kvm_setting_t s_settings[] = {
     },
     {
         .key = "usb_pad", .section = "input", .group = "Target", .type = KVM_VT_ENUM,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
         .title = "Gamepad",
         .help = "A game controller for the target, and a gamepad panel in the console; a "
                 "controller plugged into your own computer works through it too. "
@@ -883,6 +886,7 @@ static const kvm_setting_t s_settings[] = {
     /* ---- storage -------------------------------------------------------- */
     {
         .key = "msc_enable", .section = "storage", .group = "Virtual media", .type = KVM_VT_BOOL,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
         .title = "Expose virtual media",
         .help = "Present a USB drive to the target that it can boot from. Off keeps the "
                 "device a plain keyboard and mouse, which also frees the USB endpoints the "
@@ -1276,6 +1280,7 @@ static const kvm_setting_t s_settings[] = {
     },
     {
         .key = "usb_serial", .section = "power", .group = "Serial console", .type = KVM_VT_ENUM,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
         .title = "Serial port over USB",
         .help = "A serial port on the USB cable the target already has, so no wires. Linux "
                 "sees it as /dev/ttyACM0, Windows as a COM port, macOS as /dev/cu.usbmodem*. "
@@ -1344,6 +1349,7 @@ static const kvm_setting_t s_settings[] = {
     },
     {
         .key = "aud_usb", .section = "audio", .group = "Sound over USB", .type = KVM_VT_BOOL,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
         .title = "Sound over USB",
         .help = "For a board that cannot take the sound from HDMI. The target gets a USB "
                 "speaker, \"ESP-KVM Speaker\"; pick it as the sound output there, and what "
@@ -1426,6 +1432,7 @@ static const kvm_setting_t s_settings[] = {
 #if CONFIG_KVM_ENABLE_USB_NET
     {
         .key = "usb_net", .section = "network", .group = "USB network", .type = KVM_VT_BOOL,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
         .title = "Network over the target's USB cable",
         .help = "For a device with no network cable of its own. The target gets a USB "
                 "network card, \"ESP-KVM Network\"; share the target's connection on it "
@@ -1952,7 +1959,25 @@ static const kvm_setting_t s_settings[] = {
 
     /* ---- system --------------------------------------------------------- */
     {
+        .key = "usb_profile", .section = "usb", .group = "Identity", .type = KVM_VT_ENUM,
+        .title = "USB identity",
+        .help = "The USB device the target sees: vendor and product IDs, maker and name come "
+                "from this profile. The serial number is generated once and kept in NVS. "
+                "Takes effect after a restart.",
+        .min = 0, .max = KVM_USB_PROFILE_COUNT - 1,
+#if CONFIG_KVM_USB_ROLE_KEYBOARD
+        .def = 1,
+#elif CONFIG_KVM_USB_ROLE_MOUSE
+        .def = 3,
+#else
+        .def = 0,
+#endif
+        .choices = kvm_usb_profile_ids, .labels = kvm_usb_profile_labels,
+        .requires_cap = KVM_CAP_HID, .flags = KVM_SF_REBOOT,
+    },
+    {
         .key = "usb_name", .section = "usb", .group = "Names", .type = KVM_VT_ENUM,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
         .title = "USB name on the target",
         .help = "What the target's device list calls this device. \"Plain\": Generic USB "
                 "Device, USB Disk, USB Speaker. \"Custom\": names and USB IDs of your own. "
@@ -1966,7 +1991,7 @@ static const kvm_setting_t s_settings[] = {
         .help = "Up to 32 plain Latin characters. The virtual drive shows the first 8. "
                 "Empty: ESP-KVM.",
         .def_str = "ESP-KVM", .max_len = 32, .requires_cap = KVM_CAP_HID, .flags = KVM_SF_REBOOT,
-        .visible_key = "usb_name", .visible_val = 2,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
     },
     {
         .key = "usb_product", .section = "usb", .group = "Names", .type = KVM_VT_STR,
@@ -1974,14 +1999,14 @@ static const kvm_setting_t s_settings[] = {
         .help = "Up to 32 plain Latin characters. The virtual drive shows the first 16. "
                 "Empty: ESP-KVM.",
         .def_str = "ESP-KVM", .max_len = 32, .requires_cap = KVM_CAP_HID, .flags = KVM_SF_REBOOT,
-        .visible_key = "usb_name", .visible_val = 2,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
     },
     {
         .key = "usb_sn", .section = "usb", .group = "Names", .type = KVM_VT_STR,
         .title = "USB serial number",
         .help = "Empty: made from the device's MAC address, so it differs between devices.",
         .def_str = "", .max_len = 32, .requires_cap = KVM_CAP_HID, .flags = KVM_SF_REBOOT,
-        .visible_key = "usb_name", .visible_val = 2,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
     },
     {
         .key = "usb_vid", .section = "usb", .group = "Names", .type = KVM_VT_STR,
@@ -1990,7 +2015,7 @@ static const kvm_setting_t s_settings[] = {
                 "target finds the device by these IDs, so with other IDs it does not see it. "
                 "Use only an ID that is yours to use.",
         .def_str = "303A", .max_len = 6, .requires_cap = KVM_CAP_HID, .flags = KVM_SF_REBOOT,
-        .visible_key = "usb_name", .visible_val = 2,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
     },
     {
         .key = "usb_pid", .section = "usb", .group = "Names", .type = KVM_VT_STR,
@@ -1999,10 +2024,11 @@ static const kvm_setting_t s_settings[] = {
                 "and speaker settings. A set ID stays the same when those change, and "
                 "Windows may then need the device removed in Device Manager once.",
         .def_str = "", .max_len = 6, .requires_cap = KVM_CAP_HID, .flags = KVM_SF_REBOOT,
-        .visible_key = "usb_name", .visible_val = 2,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
     },
     {
         .key = "edid_ident", .section = "system", .group = "Seen by the target", .type = KVM_VT_ENUM,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
         .title = "Monitor name on the target",
         .help = "What the target's display settings call this device. \"Plain\": a monitor "
                 "named HDMI, with no product code or serial number. \"Custom\": a name and "
@@ -2016,28 +2042,28 @@ static const kvm_setting_t s_settings[] = {
         .title = "Monitor name",
         .help = "Up to 13 plain Latin characters. Empty: ESP-KVM.",
         .def_str = "ESP-KVM", .max_len = 13, .requires_cap = KVM_CAP_EDID, .flags = KVM_SF_REBOOT,
-        .visible_key = "edid_ident", .visible_val = 2,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
     },
     {
         .key = "edid_mfr", .section = "system", .group = "Seen by the target", .type = KVM_VT_STR,
         .title = "Monitor maker code",
         .help = "3 letters, the maker's PnP ID, such as ESP. Empty: ESP.",
         .def_str = "ESP", .max_len = 3, .requires_cap = KVM_CAP_EDID, .flags = KVM_SF_REBOOT,
-        .visible_key = "edid_ident", .visible_val = 2,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
     },
     {
         .key = "edid_product", .section = "system", .group = "Seen by the target", .type = KVM_VT_STR,
         .title = "Monitor product code",
         .help = "Up to 4 hex digits. Empty: 8888.",
         .def_str = "8888", .max_len = 4, .requires_cap = KVM_CAP_EDID, .flags = KVM_SF_REBOOT,
-        .visible_key = "edid_ident", .visible_val = 2,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
     },
     {
         .key = "edid_serial", .section = "system", .group = "Seen by the target", .type = KVM_VT_STR,
         .title = "Monitor serial number",
         .help = "A number up to 4294967295. Empty: 2290649088.",
         .def_str = "2290649088", .max_len = 10, .requires_cap = KVM_CAP_EDID, .flags = KVM_SF_REBOOT,
-        .visible_key = "edid_ident", .visible_val = 2,
+        .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
     },
     {
         .key = "upd_check", .section = "system", .group = "Updates", .type = KVM_VT_BOOL,
