@@ -688,9 +688,12 @@ static void mode_name(char *out, size_t len, uint32_t w, uint32_t h, const kvm_b
  * the EDID's format stays at the built-in value. */
 static void edid_id_from_settings(kvm_bridge_edid_id_t *id)
 {
-    /* Always the plain HDMI identity: no product name or serial that points at the KVM. */
+    /* The monitor identity captured from this desk's Lenovo P40WD-40 EDID. */
     memset(id, 0, sizeof(*id));
-    strlcpy(id->name, "HDMI", sizeof(id->name));
+    memcpy(id->mfr, "LEN", 3);
+    strlcpy(id->name, "P40WD-40", sizeof(id->name));
+    id->product = 0x64B4;
+    id->serial = 0x01010101;
     id->has_product = id->has_serial = true;
 }
 

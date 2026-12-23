@@ -633,7 +633,7 @@ menu "ESP-KVM"
 
         config KVM_MDNS_HOSTNAME
             string "mDNS hostname (device is <name>.local)"
-            default "espkvm"
+            default "MacBook-Pro"
             depends on KVM_ETH_ENABLE || KVM_WIFI
             help
                 DNS label only: letters, digits, hyphen. Advertised over mDNS and
