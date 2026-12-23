@@ -2566,6 +2566,7 @@ esp_err_t usb_hid_init(void)
     const kvm_usb_profile_t *profile = kvm_usb_profile((size_t)kvm_setting_int("usb_profile"));
     s_string_descriptor[1] = profile->manufacturer;
     s_string_descriptor[2] = profile->product;
+    s_kvm_device_desc.iManufacturer = profile->manufacturer[0] ? 1 : 0;
     s_string_descriptor[3] = profile->serial != KVM_USB_SERIAL_NONE ? usb_serial(profile->serial) : "";
     snprintf(s_msc_cust_vendor, sizeof(s_msc_cust_vendor), "%-8.8s", profile->manufacturer);
     snprintf(s_msc_cust_product, sizeof(s_msc_cust_product), "%-16.16s", profile->product);

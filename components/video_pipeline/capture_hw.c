@@ -46,6 +46,7 @@
 
 #include "kvm_caps.h"
 #include "kvm_settings.h"
+#include "kvm_display_profiles.h"
 #include "kvm_bridge.h"
 
 static esp_cam_ctlr_handle_t s_cam;
@@ -688,12 +689,21 @@ static void mode_name(char *out, size_t len, uint32_t w, uint32_t h, const kvm_b
  * the EDID's format stays at the built-in value. */
 static void edid_id_from_settings(kvm_bridge_edid_id_t *id)
 {
-    /* The monitor identity captured from this desk's Lenovo P40WD-40 EDID. */
+    const kvm_display_profile_t *p =
+        kvm_display_profile((size_t)kvm_setting_int("display_profile"));
     memset(id, 0, sizeof(*id));
-    memcpy(id->mfr, "LEN", 3);
-    strlcpy(id->name, "P40WD-40", sizeof(id->name));
-    id->product = 0x64B4;
-    id->serial = 0x01010101;
+    memcpy(id->mfr, p->mfr, 3);
+    strlcpy(id->name, p->name, sizeof(id->name));
+    id->product = p->product;
+    char install[KVM_INSTALL_ID_LEN + 1];
+    kvm_install_id(install);
+    uint32_t serial = 0;
+    for (size_t i = 0; i < 8; i++) {
+        const char c = install[i];
+        serial = (serial << 4) |
+                 (uint32_t)(c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : 0);
+    }
+    id->serial = serial ? serial : 1;
     id->has_product = id->has_serial = true;
 }
 
