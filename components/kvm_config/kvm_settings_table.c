@@ -1962,7 +1962,7 @@ static const kvm_setting_t s_settings[] = {
         .key = "usb_profile", .section = "usb", .group = "Identity", .type = KVM_VT_ENUM,
         .title = "USB identity",
         .help = "The USB device the target sees: vendor and product IDs, maker and name come "
-                "from this profile. The serial number is generated once and kept in NVS. "
+                "from this profile. Where the real device reports a serial, one is generated once in that format. "
                 "Takes effect after a restart.",
         .min = 0, .max = KVM_USB_PROFILE_COUNT - 1,
 #if CONFIG_KVM_USB_ROLE_KEYBOARD

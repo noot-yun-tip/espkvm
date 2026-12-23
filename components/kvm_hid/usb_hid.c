@@ -2464,13 +2464,31 @@ static void on_setting(const char *key, void *user)
              rel ? "relative" : "absolute");
 }
 
-/* A serial of the device's own: the first 12 hex digits of the install id,
- * which is generated once and kept in NVS across settings resets. */
-static const char *usb_serial(void)
+/* A serial of the device's own, generated once from the persistent install id
+ * in the format the real device uses: 12 hex digits, or Apple's 17 characters. */
+static const char *usb_serial(kvm_usb_serial_t kind)
 {
-    static char serial[13];
+    static char serial[18];
     char id[KVM_INSTALL_ID_LEN + 1];
     kvm_install_id(id);
+    if (kind == KVM_USB_SERIAL_APPLE17) {
+        static const char alphabet[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        for (size_t i = 0; i < 17; i++) {
+            const size_t a = (i * 2) % KVM_INSTALL_ID_LEN;
+            const size_t b = (i * 2 + 1) % KVM_INSTALL_ID_LEN;
+            unsigned v = 0;
+            const char pair[3] = {id[a], id[b], 0};
+            for (int k = 0; k < 2; k++) {
+                v <<= 4;
+                v |= pair[k] >= '0' && pair[k] <= '9' ? (unsigned)(pair[k] - '0')
+                     : pair[k] >= 'a' && pair[k] <= 'f' ? (unsigned)(pair[k] - 'a' + 10)
+                                                         : 0u;
+            }
+            serial[i] = alphabet[v % (sizeof(alphabet) - 1)];
+        }
+        serial[17] = '\0';
+        return serial;
+    }
     for (size_t i = 0; i < 12; i++) {
         char c = id[i] ? id[i] : '0';
         if (c >= 'a' && c <= 'f') {
@@ -2548,7 +2566,7 @@ esp_err_t usb_hid_init(void)
     const kvm_usb_profile_t *profile = kvm_usb_profile((size_t)kvm_setting_int("usb_profile"));
     s_string_descriptor[1] = profile->manufacturer;
     s_string_descriptor[2] = profile->product;
-    s_string_descriptor[3] = profile->has_serial ? usb_serial() : "";
+    s_string_descriptor[3] = profile->serial != KVM_USB_SERIAL_NONE ? usb_serial(profile->serial) : "";
     snprintf(s_msc_cust_vendor, sizeof(s_msc_cust_vendor), "%-8.8s", profile->manufacturer);
     snprintf(s_msc_cust_product, sizeof(s_msc_cust_product), "%-16.16s", profile->product);
     /* The speaker: not on the old-BIOS keyboard or a pad alone, which must
@@ -2611,7 +2629,7 @@ esp_err_t usb_hid_init(void)
     s_kvm_device_desc.idVendor = profile->vid;
     s_kvm_device_desc.idProduct = profile->pid;
     s_kvm_device_desc.bcdDevice = profile->bcd_device;
-    s_kvm_device_desc.iSerialNumber = profile->has_serial ? 3 : 0;
+    s_kvm_device_desc.iSerialNumber = profile->serial != KVM_USB_SERIAL_NONE ? 3 : 0;
     tusb_cfg.descriptor.device = &s_kvm_device_desc;
     static tusb_desc_device_t xinput_dev, hori_dev;
     if (s_pad != PAD_OFF && s_pad_kind == PAD_HORI) {

@@ -13,6 +13,12 @@
 
 #define KVM_USB_PROFILE_COUNT 12
 
+typedef enum {
+    KVM_USB_SERIAL_NONE = 0,
+    KVM_USB_SERIAL_HEX12,
+    KVM_USB_SERIAL_APPLE17,
+} kvm_usb_serial_t;
+
 typedef struct {
     const char *id;
     const char *label;
@@ -21,7 +27,7 @@ typedef struct {
     uint16_t bcd_device;
     uint16_t max_power_ma;
     bool remote_wakeup;
-    bool has_serial;
+    kvm_usb_serial_t serial;
     const char *manufacturer;
     const char *product;
 } kvm_usb_profile_t;
