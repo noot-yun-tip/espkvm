@@ -8,9 +8,10 @@
 #pragma once
 
 #include <stddef.h>
+#include <stdbool.h>
 #include <stdint.h>
 
-#define KVM_USB_PROFILE_COUNT 6
+#define KVM_USB_PROFILE_COUNT 8
 
 typedef struct {
     const char *id;
@@ -18,6 +19,9 @@ typedef struct {
     uint16_t vid;
     uint16_t pid;
     uint16_t bcd_device;
+    uint16_t max_power_ma;
+    bool remote_wakeup;
+    bool has_serial;
     const char *manufacturer;
     const char *product;
 } kvm_usb_profile_t;

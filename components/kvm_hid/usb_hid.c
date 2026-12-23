@@ -465,6 +465,9 @@ static size_t build_config_descriptor(uint8_t *buf, bool full_speed, bool kbd_on
     uint8_t ep_out = 0x01;
     const uint16_t bulk = full_speed ? 64 : 512;
     memcpy(buf + n, k_cfg_header, sizeof(k_cfg_header));
+    const kvm_usb_profile_t *profile = kvm_usb_profile((size_t)kvm_setting_int("usb_profile"));
+    buf[n + 7] = (uint8_t)(0x80 | (profile->remote_wakeup ? 0x20 : 0)); /* bmAttributes */
+    buf[n + 8] = (uint8_t)(profile->max_power_ma / 2);                   /* bMaxPower */
     n += sizeof(k_cfg_header);
     if (pad == PAD_ALONE) {
         if (s_pad_kind == PAD_XINPUT) {
@@ -2545,7 +2548,7 @@ esp_err_t usb_hid_init(void)
     const kvm_usb_profile_t *profile = kvm_usb_profile((size_t)kvm_setting_int("usb_profile"));
     s_string_descriptor[1] = profile->manufacturer;
     s_string_descriptor[2] = profile->product;
-    s_string_descriptor[3] = usb_serial();
+    s_string_descriptor[3] = profile->has_serial ? usb_serial() : "";
     snprintf(s_msc_cust_vendor, sizeof(s_msc_cust_vendor), "%-8.8s", profile->manufacturer);
     snprintf(s_msc_cust_product, sizeof(s_msc_cust_product), "%-16.16s", profile->product);
     /* The speaker: not on the old-BIOS keyboard or a pad alone, which must
@@ -2608,6 +2611,7 @@ esp_err_t usb_hid_init(void)
     s_kvm_device_desc.idVendor = profile->vid;
     s_kvm_device_desc.idProduct = profile->pid;
     s_kvm_device_desc.bcdDevice = profile->bcd_device;
+    s_kvm_device_desc.iSerialNumber = profile->has_serial ? 3 : 0;
     tusb_cfg.descriptor.device = &s_kvm_device_desc;
     static tusb_desc_device_t xinput_dev, hori_dev;
     if (s_pad != PAD_OFF && s_pad_kind == PAD_HORI) {
