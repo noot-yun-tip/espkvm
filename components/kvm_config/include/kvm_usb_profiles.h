@@ -11,7 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define KVM_USB_PROFILE_COUNT 15
+#define KVM_USB_PROFILE_COUNT 18
 
 typedef enum {
     KVM_USB_SERIAL_NONE = 0,
