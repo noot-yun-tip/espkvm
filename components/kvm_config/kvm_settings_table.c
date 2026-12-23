@@ -623,6 +623,13 @@ static const kvm_setting_t s_settings[] = {
     },
 
     {
+        .key = "human_jitter", .section = "input", .group = "Pointer", .type = KVM_VT_BOOL,
+        .title = "Human input jitter",
+        .help = "Adds tiny random timing and one-pixel pointer variation so reports are "
+                "never perfectly mechanical.",
+        .def = 1, .requires_cap = KVM_CAP_HID, .flags = KVM_SF_PROFILE,
+    },
+    {
         .key = "usb_legacy", .section = "input", .group = "Target", .type = KVM_VT_BOOL,
         .visible_key = "usb_profile", .visible_val = KVM_USB_PROFILE_COUNT,
         .title = "Old BIOS keyboard",

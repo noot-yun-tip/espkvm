@@ -20,6 +20,8 @@
 #include "esp_check.h"
 #include "esp_log.h"
 #include "esp_mac.h"
+#include "esp_random.h"
+#include "esp_rom_sys.h"
 #include "esp_task_wdt.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -1818,6 +1820,15 @@ static void send_rel(uint8_t buttons, int32_t dx, int32_t dy, int8_t wheel, int8
         send_abs(&abs);
         return;
     }
+    if (kvm_setting_bool("human_jitter") && (dx || dy)) {
+        const uint32_t rnd = esp_random();
+        if ((rnd & 0x0f) == 0) {
+            dx += (dx > 0 ? -1 : 1);
+        }
+        if ((rnd & 0xf0) == 0 && dy) {
+            dy += (dy > 0 ? -1 : 1);
+        }
+    }
     rel_mouse_report_t r = {
         .buttons = buttons,
         .dx = (int16_t)dx,
@@ -1832,6 +1843,9 @@ static void send_keyboard(uint8_t modifier, const uint8_t keycode[HID_KBD_KEYS])
 {
     if (s_inst[FN_KBD] < 0) {
         return;
+    }
+    if (kvm_setting_bool("human_jitter")) {
+        esp_rom_delay_us(80 + (esp_random() % 420));
     }
     (void)ulTaskNotifyTake(pdTRUE, 0); /* drop any stale completion from a prior timeout */
     for (int attempt = 0; attempt < 2; attempt++) {
