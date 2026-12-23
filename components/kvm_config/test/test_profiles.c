@@ -124,6 +124,7 @@ static uint8_t create(const char *body, bool *reboot)
 static void fresh(void)
 {
     CHECK(kvm_setting_int("mouse_mode") == 1);
+    CHECK(kvm_setting_set_int("mouse_mode", 0) == ESP_OK);
     CHECK(kvm_setting_set_int("mouse_mode", 1) == ESP_OK);
     int32_t v = -1;
     CHECK(stored_i32("kvm", "mouse_mode", &v) == 0 && v == 1);
