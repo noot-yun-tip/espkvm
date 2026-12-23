@@ -5,6 +5,25 @@ menu "ESP-KVM"
     menu "Features"
         comment "Disabled features cost no flash and no RAM."
 
+        choice KVM_USB_ROLE
+            prompt "USB device role"
+            default KVM_USB_ROLE_BOTH
+            help
+                What the target sees on the USB cable. The normal device is a
+                keyboard and one pointer, absolute or relative by the Pointer
+                mode setting. Keyboard only and relative mouse only make this
+                board a single-purpose USB device for a split setup: run a
+                second board on another USB port when the target should see the
+                keyboard and the mouse as separate devices.
+
+            config KVM_USB_ROLE_BOTH
+                bool "Keyboard and mouse"
+            config KVM_USB_ROLE_KEYBOARD
+                bool "Keyboard only"
+            config KVM_USB_ROLE_MOUSE
+                bool "Relative mouse only"
+        endchoice
+
         config KVM_ENABLE_USB_VIDEO
             bool "USB screen sharing (IP-KVM OS Services)"
             default n

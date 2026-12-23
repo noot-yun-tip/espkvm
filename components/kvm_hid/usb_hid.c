@@ -410,8 +410,15 @@ static const uint8_t k_hid_ifaces_rel[] = {
                        0x82, CFG_TUD_HID_EP_BUFSIZE, 4),
 };
 _Static_assert(sizeof(k_hid_ifaces_rel) == sizeof(k_hid_ifaces), "same layout in both modes");
+/* Relative mouse alone: the whole device is one HID interface. */
+static const uint8_t k_hid_mouse_only[] = {
+    TUD_HID_DESCRIPTOR(0, 6, HID_ITF_PROTOCOL_NONE, sizeof(s_pointer_rel_report_desc), 0x81,
+                       CFG_TUD_HID_EP_BUFSIZE, 4),
+};
 /* The pointer mode (mouse_mode), read at start and on each change. */
 static atomic_bool s_rel_mode;
+/* Mouse-only build: the keyboard interface is left out, and the pointer is relative. */
+static bool s_mouse_only;
 /*
  * Old BIOS mode: the keyboard alone, with the 8-byte endpoint a boot keyboard
  * has. Some pre-UEFI BIOSes only drive a keyboard that is the whole device, and
@@ -473,6 +480,12 @@ static size_t build_config_descriptor(uint8_t *buf, bool full_speed, bool kbd_on
     } else if (kbd_only) {
         memcpy(buf + n, k_hid_kbd_legacy, sizeof(k_hid_kbd_legacy));
         n += sizeof(k_hid_kbd_legacy);
+        ifaces = 1;
+        fns = 0;
+        with_video = false;
+    } else if (s_mouse_only) {
+        memcpy(buf + n, k_hid_mouse_only, sizeof(k_hid_mouse_only));
+        n += sizeof(k_hid_mouse_only);
         ifaces = 1;
         fns = 0;
         with_video = false;
@@ -2450,7 +2463,7 @@ static void on_setting(const char *key, void *user)
     (void)user;
     /* "*" is a reset to defaults, which restarts nothing by itself. */
     if (!key || (strcmp(key, "mouse_mode") != 0 && strcmp(key, "*") != 0) || s_kbd_only ||
-        s_pad == PAD_ALONE) {
+        s_pad == PAD_ALONE || s_mouse_only) {
         return;
     }
     SemaphoreHandle_t mutex = atomic_load(&s_reconnect_mutex);
@@ -2501,19 +2514,28 @@ esp_err_t usb_hid_init(void)
      * is a plain keyboard and mouse by default and only claims the extra
      * endpoints when virtual media is actually wanted.
      */
+#if CONFIG_KVM_USB_ROLE_MOUSE
+    s_mouse_only = true;
+#endif
     /* off, switch, switch_alone, xinput, xinput_alone, xbox (always alone) */
-    const int32_t pad_setting = kvm_setting_int("usb_pad");
+    const int32_t pad_setting = s_mouse_only ? 0 : kvm_setting_int("usb_pad");
     s_pad = pad_setting == 1 || pad_setting == 3                       ? PAD_ADDED
             : pad_setting == 2 || pad_setting == 4 || pad_setting == 5 ? PAD_ALONE
                                                                        : PAD_OFF;
     s_pad_kind = pad_setting == 5 ? PAD_XID : pad_setting >= 3 ? PAD_XINPUT : PAD_HORI;
     s_kbd_only = s_pad != PAD_ALONE && kvm_setting_bool("usb_legacy");
+#if CONFIG_KVM_USB_ROLE_KEYBOARD
+    s_kbd_only = true;
+#endif
     if (s_kbd_only) {
         s_pad = PAD_OFF; /* an old BIOS gets the keyboard and nothing else */
     }
     if (s_pad == PAD_ALONE) {
         s_inst[FN_KBD] = s_inst[FN_PTR] = -1;
         s_inst[FN_PAD] = 0;
+    } else if (s_mouse_only) {
+        s_inst[FN_KBD] = s_inst[FN_PAD] = -1;
+        s_inst[FN_PTR] = 0;
     } else if (s_kbd_only) {
         s_inst[FN_PTR] = s_inst[FN_PAD] = -1;
     } else if (s_pad == PAD_ADDED) {
@@ -2524,7 +2546,9 @@ esp_err_t usb_hid_init(void)
         s_inst[FN_PAD] = -1;
     }
     xinput_enable(s_pad != PAD_OFF && s_pad_kind != PAD_HORI, s_pad_kind == PAD_XID);
-    atomic_store(&s_rel_mode, !s_kbd_only && s_pad != PAD_ALONE && kvm_setting_int("mouse_mode") == 1);
+    atomic_store(&s_rel_mode,
+                 s_mouse_only || (!s_kbd_only && s_pad != PAD_ALONE &&
+                                  kvm_setting_int("mouse_mode") == 1));
     xinput_set_done_cb(xinput_done);
     /* usb_serial: 0 off, 1 the serial console, 2 ESP-KVM Tools. */
     const int32_t serial_mode = kvm_setting_int("usb_serial");
@@ -2546,6 +2570,14 @@ esp_err_t usb_hid_init(void)
                                       kvm_setting_bool("sec_auth"),
                                   atomic_load(&s_rel_mode)),
         true, &dropped);
+    /* The build's role wins over the stored USB settings. */
+    if (s_kbd_only) {
+        fns = KVM_USB_FN_BIT(KVM_USB_FN_KEYBOARD);
+        dropped = 0;
+    } else if (s_mouse_only) {
+        fns = KVM_USB_FN_BIT(KVM_USB_FN_REL_MOUSE);
+        dropped = 0;
+    }
     s_fns_on = fns;
     s_fns_left_out = dropped;
     const bool with_msc = fns & KVM_USB_FN_BIT(KVM_USB_FN_MSC);
@@ -2615,9 +2647,9 @@ esp_err_t usb_hid_init(void)
     }
 #if CONFIG_KVM_ENABLE_USB_VIDEO
     const bool with_video = fns & KVM_USB_FN_BIT(KVM_USB_FN_VIDEO);
-    if (s_kbd_only || s_pad == PAD_ALONE) {
+    if (s_kbd_only || s_pad == PAD_ALONE || s_mouse_only) {
         kvm_cap_report(KVM_CAP_USB_VIDEO, false,
-                       "USB screen sharing does not work with the old BIOS keyboard or a pad-only gamepad.");
+                       "USB screen sharing does not work with the old BIOS keyboard, a mouse-only build or a pad-only gamepad.");
     } else if (!with_video) {
         kvm_cap_report(KVM_CAP_USB_VIDEO, false,
                        "No USB endpoint is left for USB screen sharing. Turn off the gamepad, "
