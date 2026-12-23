@@ -257,6 +257,15 @@ static void edid_apply_id(uint8_t *e, const kvm_bridge_edid_id_t *id)
 void kvm_bridge_edid_build(kvm_bridge_edid_profile_t profile, const kvm_bridge_edid_id_t *id,
                            uint8_t out[KVM_BRIDGE_EDID_LEN], const char **what)
 {
+    if (id && id->raw && id->raw_len) {
+        memset(out, 0, KVM_BRIDGE_EDID_LEN);
+        const uint16_t n = id->raw_len < KVM_BRIDGE_EDID_LEN ? id->raw_len : KVM_BRIDGE_EDID_LEN;
+        memcpy(out, id->raw, n);
+        if (what) {
+            *what = "captured EDID";
+        }
+        return;
+    }
     const uint8_t *bin = kvm_edid_full;
     const char *w = "full mode list";
     switch (profile) {
