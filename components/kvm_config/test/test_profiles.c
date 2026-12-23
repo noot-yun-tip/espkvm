@@ -123,10 +123,10 @@ static uint8_t create(const char *body, bool *reboot)
 /* No profile made: settings live where they always did, nothing new in NVS. */
 static void fresh(void)
 {
-    CHECK(kvm_setting_int("mouse_mode") == 0);
-    CHECK(kvm_setting_set_int("mouse_mode", 1) == ESP_OK);
+    CHECK(kvm_setting_int("mouse_mode") == 1);
+    CHECK(kvm_setting_set_int("mouse_mode", 0) == ESP_OK);
     int32_t v = -1;
-    CHECK(stored_i32("kvm", "mouse_mode", &v) == 0 && v == 1);
+    CHECK(stored_i32("kvm", "mouse_mode", &v) == 0 && v == 0);
     CHECK(fake_nvs_keys("kvm_prof") == -1);
     CHECK(kvm_profiles_active() == KVM_PROFILE_DEFAULT);
 
@@ -360,7 +360,7 @@ static void reset(void)
     CHECK(strcmp(id_before, id_after) == 0); /* a reset device is not a new one */
     CHECK(kvm_profiles_active() == KVM_PROFILE_DEFAULT);
     CHECK(fake_nvs_keys("kvm_prof") <= 0);
-    CHECK(kvm_setting_int("mouse_mode") == 0);
+    CHECK(kvm_setting_int("mouse_mode") == 1);
     cJSON *p = profiles();
     CHECK(cJSON_GetArraySize(cJSON_GetObjectItem(p, "profiles")) == 1);
     cJSON_Delete(p);
