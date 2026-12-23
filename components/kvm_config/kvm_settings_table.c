@@ -9,6 +9,8 @@
  * NVS keys are limited to 15 characters.
  */
 #include "kvm_settings.h"
+#include "kvm_usb_profiles.h"
+#include "kvm_display_profiles.h"
 
 #include "sdkconfig.h"
 
