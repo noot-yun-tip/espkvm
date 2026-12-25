@@ -33,6 +33,7 @@ permissions:
 
 jobs:
   publish:
+    if: github.repository == 'espkvm/espkvm'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
