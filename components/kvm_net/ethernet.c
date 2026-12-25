@@ -4,6 +4,7 @@
  */
 #include "ethernet.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -423,10 +424,15 @@ esp_err_t ethernet_init(void)
     }
     const char *mac_str = kvm_setting_str("net_mac");
     if (mac_str && mac_str[0]) {
+        bool syntax_ok = strlen(mac_str) == 17;
+        for (size_t i = 0; syntax_ok && i < 17; i++) {
+            syntax_ok = (i % 3 == 2) ? (mac_str[i] == ':')
+                                     : isxdigit((unsigned char)mac_str[i]);
+        }
         unsigned a, b, c, d, e, f;
-        int consumed = 0;
-        if (sscanf(mac_str, "%2x:%2x:%2x:%2x:%2x:%2x%n", &a, &b, &c, &d, &e, &f, &consumed) == 6 &&
-            mac_str[consumed] == '\0' && (a & 1u) == 0 && (a | b | c | d | e | f) != 0 &&
+        if (syntax_ok &&
+            sscanf(mac_str, "%2x:%2x:%2x:%2x:%2x:%2x", &a, &b, &c, &d, &e, &f) == 6 &&
+            (a & 1u) == 0 && (a | b | c | d | e | f) != 0 &&
             (a & b & c & d & e & f) != 0xffu) {
             uint8_t addr[6] = {(uint8_t)a, (uint8_t)b, (uint8_t)c, (uint8_t)d, (uint8_t)e, (uint8_t)f};
             const esp_err_t mac_err = esp_eth_ioctl(s_eth_handle, ETH_CMD_S_MAC_ADDR, addr);
