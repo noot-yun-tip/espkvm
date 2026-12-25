@@ -15,8 +15,6 @@ typedef struct {
     char mfr[4];
     char name[14];
     uint16_t product;
-    const uint8_t *edid;
-    uint16_t edid_len;
 } kvm_display_profile_t;
 
 extern const char *const kvm_display_profile_ids[KVM_DISPLAY_PROFILE_COUNT];

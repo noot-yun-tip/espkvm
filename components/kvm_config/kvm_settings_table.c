@@ -1977,7 +1977,7 @@ static const kvm_setting_t s_settings[] = {
     {
         .key = "display_profile", .section = "system", .group = "Seen by the target", .type = KVM_VT_ENUM,
         .title = "Monitor identity",
-        .help = "Monitor maker, model and name from a real EDID capture. The serial number "
+        .help = "Monitor maker, model and name. EDID profile sets the modes. The serial number "
                 "is generated once per device. Takes effect after a restart.",
         .min = 0, .max = KVM_DISPLAY_PROFILE_COUNT - 1, .def = 0,
         .choices = kvm_display_profile_ids, .labels = kvm_display_profile_labels,

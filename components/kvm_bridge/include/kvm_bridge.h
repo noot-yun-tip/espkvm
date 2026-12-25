@@ -84,8 +84,6 @@ typedef struct {
     bool has_serial;
     uint16_t product;
     uint32_t serial;
-    const uint8_t *raw; /**< full real EDID to use instead of the generated one */
-    uint16_t raw_len;
 } kvm_bridge_edid_id_t;
 
 /** Size of every EDID image below: the base block and one CEA extension. */

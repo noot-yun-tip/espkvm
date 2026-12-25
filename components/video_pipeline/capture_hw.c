@@ -705,8 +705,6 @@ static void edid_id_from_settings(kvm_bridge_edid_id_t *id)
     }
     id->serial = serial ? serial : 1;
     id->has_product = id->has_serial = true;
-    id->raw = p->edid;
-    id->raw_len = p->edid_len;
 }
 
 capture_ctx_t *capture_hw_init_start(void)
