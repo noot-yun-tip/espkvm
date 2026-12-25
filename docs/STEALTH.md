@@ -6,9 +6,13 @@ What the firmware matches and how to verify a target sees the intended device.
 
 - USB device identity: VID/PID, manufacturer, product, bcdDevice, serial presence and format,
   full-speed USB 1.1 operation, max power and remote wakeup per profile.
-- HID-only composition: keyboard, relative pointer, or both, according to the build role.
-- Full captured HID interface layouts and report descriptors for the Logitech Bolt receiver
-  (4 interfaces) and NuPhy Air75 V2 (3 interfaces).
+- HID-only composition: keyboard, relative pointer, or both, according to the build role,
+  with interface string indices left unset so no generic "Keyboard" or "Relative Mouse"
+  labels are exposed.
+- Captured HID interface layouts for the Logitech Bolt receiver (4 interfaces, active on
+  keyboard+mouse builds; interface 1 uses ESP-KVM's relative mouse report descriptor) and
+  NuPhy Air75 V2 (3 interfaces, active on keyboard-only builds). Other role/profile
+  combinations fall back to the generic HID layout with the profile's device descriptor fields.
 - Monitor maker, product code and name for the display profiles. The modes come from the EDID
   profile setting, because the capture link cannot carry the real monitors' 1080p60 and above.
 - Default hostname `MacBook-Pro`, mDNS identity service off, update check off, optional custom

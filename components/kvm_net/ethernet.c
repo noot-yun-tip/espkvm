@@ -424,12 +424,18 @@ esp_err_t ethernet_init(void)
     const char *mac_str = kvm_setting_str("net_mac");
     if (mac_str && mac_str[0]) {
         unsigned a, b, c, d, e, f;
-        if (sscanf(mac_str, "%x:%x:%x:%x:%x:%x", &a, &b, &c, &d, &e, &f) == 6 &&
-            a <= 0xff && b <= 0xff && c <= 0xff && d <= 0xff && e <= 0xff && f <= 0xff) {
+        int consumed = 0;
+        if (sscanf(mac_str, "%2x:%2x:%2x:%2x:%2x:%2x%n", &a, &b, &c, &d, &e, &f, &consumed) == 6 &&
+            mac_str[consumed] == '\0' && (a & 1u) == 0 && (a | b | c | d | e | f) != 0 &&
+            (a & b & c & d & e & f) != 0xffu) {
             uint8_t addr[6] = {(uint8_t)a, (uint8_t)b, (uint8_t)c, (uint8_t)d, (uint8_t)e, (uint8_t)f};
-            (void)esp_eth_ioctl(s_eth_handle, ETH_CMD_S_MAC_ADDR, addr);
+            const esp_err_t mac_err = esp_eth_ioctl(s_eth_handle, ETH_CMD_S_MAC_ADDR, addr);
+            if (mac_err != ESP_OK) {
+                ESP_LOGW(TAG, "net_mac ioctl failed (%s), using the chip MAC",
+                         esp_err_to_name(mac_err));
+            }
         } else {
-            ESP_LOGW(TAG, "net_mac is not six hex octets, using the chip MAC");
+            ESP_LOGW(TAG, "net_mac is not a valid unicast MAC, using the chip MAC");
         }
     }
 #if CONFIG_ETH_SOFT_FLOW_CONTROL

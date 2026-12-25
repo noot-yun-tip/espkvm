@@ -265,6 +265,81 @@ static void check(bool fs, bool keyboard, pad_mode_t pad, bool media, bool tools
     }
 }
 
+static void check_profile_layouts(void)
+{
+    uint8_t desc[CFG_DESC_MAX];
+    const bool prev_mouse = s_mouse_only;
+    const uint8_t prev_layout = s_profile_layout;
+    atomic_store(&s_rel_mode, true);
+
+    /* Logitech Bolt (layout 1, keyboard + mouse): 4 HID interfaces with valid
+     * HID 1.11 SubClass/Protocol pairs and no iInterface strings. */
+    s_mouse_only = false;
+    s_profile_layout = 1;
+    size_t len = build_config_descriptor(desc, true, false, PAD_OFF, 0, false);
+    assert(len == tu_le16toh(tu_unaligned_read16(desc + 2)));
+    assert(desc[4] == 4);
+    const uint8_t bolt_sub[4] = {1, 1, 0, 0};
+    const uint8_t bolt_proto[4] = {1, 2, 0, 0};
+    uint8_t idx = 0;
+    for (size_t i = desc[0]; i < len; i += desc[i]) {
+        const uint8_t *b = desc + i;
+        assert(b[0] >= 2 && i + b[0] <= len);
+        if (b[1] == TUSB_DESC_INTERFACE) {
+            assert(idx < 4 && b[2] == idx && b[5] == 3);
+            assert(b[6] == bolt_sub[idx] && b[7] == bolt_proto[idx] && b[8] == 0);
+            idx++;
+        } else if (b[1] == TUSB_DESC_ENDPOINT) {
+            assert(b[6] == 1); /* 1 ms at full speed */
+        }
+    }
+    assert(idx == 4);
+
+    /* NuPhy Air75 V2 (layout 2, keyboard-only): 3 HID interfaces, boot on 0 only. */
+    s_profile_layout = 2;
+    len = build_config_descriptor(desc, true, true, PAD_OFF, 0, false);
+    assert(len == tu_le16toh(tu_unaligned_read16(desc + 2)));
+    assert(desc[4] == 3);
+    const uint8_t nup_sub[3] = {1, 0, 0};
+    const uint8_t nup_proto[3] = {1, 0, 0};
+    idx = 0;
+    for (size_t i = desc[0]; i < len; i += desc[i]) {
+        const uint8_t *b = desc + i;
+        assert(b[0] >= 2 && i + b[0] <= len);
+        if (b[1] == TUSB_DESC_INTERFACE) {
+            assert(idx < 3 && b[2] == idx && b[5] == 3);
+            assert(b[6] == nup_sub[idx] && b[7] == nup_proto[idx] && b[8] == 0);
+            idx++;
+        } else if (b[1] == TUSB_DESC_ENDPOINT) {
+            assert(b[6] == 1);
+        }
+    }
+    assert(idx == 3);
+
+    /* Relative mouse-only role: 1 HID interface, no iInterface string, 1 ms FS poll. */
+    s_profile_layout = 0;
+    s_mouse_only = true;
+    len = build_config_descriptor(desc, true, false, PAD_OFF, 0, false);
+    assert(len == tu_le16toh(tu_unaligned_read16(desc + 2)));
+    assert(desc[4] == 1);
+    idx = 0;
+    for (size_t i = desc[0]; i < len; i += desc[i]) {
+        const uint8_t *b = desc + i;
+        assert(b[0] >= 2 && i + b[0] <= len);
+        if (b[1] == TUSB_DESC_INTERFACE) {
+            assert(b[2] == 0 && b[5] == 3 && b[8] == 0);
+            idx++;
+        } else if (b[1] == TUSB_DESC_ENDPOINT) {
+            assert(b[6] == 1);
+        }
+    }
+    assert(idx == 1);
+
+    s_mouse_only = prev_mouse;
+    s_profile_layout = prev_layout;
+    atomic_store(&s_rel_mode, false);
+}
+
 int main(void)
 {
     /* Set by the HID callbacks, which this extract leaves out. */
@@ -290,6 +365,7 @@ int main(void)
         check(fs, true, PAD_OFF, false, false, false, true);
         check(fs, false, PAD_ALONE, false, false, false, true);
     }
+    check_profile_layouts();
     check_reconnect();
     check_restart_without_timer();
     puts("USB video composite descriptor tests passed");
