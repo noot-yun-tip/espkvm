@@ -195,8 +195,8 @@ static void apply_media_selection(void)
 
     kvm_storage_status_t sd;
     kvm_storage_status(&sd);
-    /* Virtual media works on any device: an image at a URL needs no card. */
-    kvm_cap_report(KVM_CAP_MSC, true, NULL);
+    /* usb_hid_init() never adds the drive: the USB device is HID only. */
+    kvm_cap_report(KVM_CAP_MSC, false, "This firmware shows the target a keyboard and mouse only.");
 
     /* An image at a URL opens on a task of its own, and may arrive later. */
     if (want && strcmp(image, "@url") == 0) {

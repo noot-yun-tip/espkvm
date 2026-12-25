@@ -1822,7 +1822,7 @@ static void send_rel(uint8_t buttons, int32_t dx, int32_t dy, int8_t wheel, int8
     }
     if (kvm_setting_bool("human_jitter") && (dx || dy)) {
         const uint32_t rnd = esp_random();
-        if ((rnd & 0x0f) == 0) {
+        if ((rnd & 0x0f) == 0 && dx) {
             dx += (dx > 0 ? -1 : 1);
         }
         if ((rnd & 0xf0) == 0 && dy) {
