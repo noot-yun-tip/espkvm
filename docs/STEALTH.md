@@ -9,7 +9,8 @@ What the firmware matches and how to verify a target sees the intended device.
 - HID-only composition: keyboard, relative pointer, or both, according to the build role.
 - Full captured HID interface layouts and report descriptors for the Logitech Bolt receiver
   (4 interfaces) and NuPhy Air75 V2 (3 interfaces).
-- Real captured monitor EDIDs (identity, timings and extensions) for the display profiles.
+- Monitor maker, product code and name for the display profiles. The modes come from the EDID
+  profile setting, because the capture link cannot carry the real monitors' 1080p60 and above.
 - Default hostname `MacBook-Pro`, mDNS identity service off, update check off, optional custom
   Ethernet MAC through `net_mac`.
 - Old USB identity/function/pointer/EDID settings remain hidden so they cannot drift.
