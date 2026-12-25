@@ -135,8 +135,8 @@ enum {
     RID_CONSUMER = 3,
 };
 
-#if CFG_TUD_HID < 3
-#error "Set CONFIG_TINYUSB_HID_COUNT to at least 3: keyboard, pointer and gamepad."
+#if CFG_TUD_HID < 4
+#error "Set CONFIG_TINYUSB_HID_COUNT to at least 4: Bolt layout uses four HID interfaces."
 #endif
 
 /*
@@ -483,17 +483,19 @@ static const uint8_t k_hid_ifaces[] = {
                        CFG_TUD_HID_EP_BUFSIZE, 4),
 };
 _Static_assert(sizeof(k_hid_ifaces) == NUM_HID_ITF * TUD_HID_DESC_LEN, "one HID block per interface");
-/* The same in relative mode: only the pointer's report descriptor and name differ. */
+/* The same in relative mode: only the pointer's report descriptor differs.
+ * Interface strings stay unset (0) so spoofed profiles do not advertise
+ * generic "Keyboard" or "Relative Mouse" labels. */
 static const uint8_t k_hid_ifaces_rel[] = {
-    TUD_HID_DESCRIPTOR(ITF_KEYBOARD, 4, HID_ITF_PROTOCOL_KEYBOARD, sizeof(s_kbd_report_desc), 0x81,
+    TUD_HID_DESCRIPTOR(ITF_KEYBOARD, 0, HID_ITF_PROTOCOL_KEYBOARD, sizeof(s_kbd_report_desc), 0x81,
                        CFG_TUD_HID_EP_BUFSIZE, 4),
-    TUD_HID_DESCRIPTOR(ITF_POINTER, 6, HID_ITF_PROTOCOL_NONE, sizeof(s_pointer_rel_report_desc),
+    TUD_HID_DESCRIPTOR(ITF_POINTER, 0, HID_ITF_PROTOCOL_NONE, sizeof(s_pointer_rel_report_desc),
                        0x82, CFG_TUD_HID_EP_BUFSIZE, 4),
 };
 _Static_assert(sizeof(k_hid_ifaces_rel) == sizeof(k_hid_ifaces), "same layout in both modes");
 /* Relative mouse alone: the whole device is one HID interface. */
 static const uint8_t k_hid_mouse_only[] = {
-    TUD_HID_DESCRIPTOR(0, 6, HID_ITF_PROTOCOL_NONE, sizeof(s_pointer_rel_report_desc), 0x81,
+    TUD_HID_DESCRIPTOR(0, 0, HID_ITF_PROTOCOL_NONE, sizeof(s_pointer_rel_report_desc), 0x81,
                        CFG_TUD_HID_EP_BUFSIZE, 4),
 };
 /* The pointer mode (mouse_mode), read at start and on each change. */
@@ -506,7 +508,7 @@ static bool s_mouse_only;
  * read its endpoint as if it were 8 bytes.
  */
 static const uint8_t k_hid_kbd_legacy[] = {
-    TUD_HID_DESCRIPTOR(ITF_KEYBOARD, 4, HID_ITF_PROTOCOL_KEYBOARD, sizeof(s_kbd_report_desc), 0x81, 8, 10),
+    TUD_HID_DESCRIPTOR(ITF_KEYBOARD, 0, HID_ITF_PROTOCOL_KEYBOARD, sizeof(s_kbd_report_desc), 0x81, 8, 10),
 };
 /* The gamepad alone: 64-byte endpoints like the real pad. An interval of 4 is
  * 4 ms at full speed and 1 ms at high speed. */
@@ -589,9 +591,11 @@ static size_t build_config_descriptor(uint8_t *buf, bool full_speed, bool kbd_on
         fns = 0;
         with_video = false;
     } else if (kbd_only && s_profile_layout == 2) {
-        n += hid_iface_desc(buf + n, 0, 0, 1, 4, s_nup_kbd0_report_desc,
+        /* Interface 0 is the 8-byte boot keyboard; interface 1 carries the
+         * multi-report NKRO/mouse/consumer/system descriptors (non-boot). */
+        n += hid_iface_desc(buf + n, 0, 1, 1, 0, s_nup_kbd0_report_desc,
                             sizeof(s_nup_kbd0_report_desc), 0x81, 0, full_speed);
-        n += hid_iface_desc(buf + n, 1, 1, 1, 0, s_nup_kbd1_report_desc,
+        n += hid_iface_desc(buf + n, 1, 0, 0, 0, s_nup_kbd1_report_desc,
                             sizeof(s_nup_kbd1_report_desc), 0x82, 0, full_speed);
         n += hid_iface_desc(buf + n, 2, 0, 0, 0, s_nup_vendor_report_desc,
                             sizeof(s_nup_vendor_report_desc), 0x83, 0x03, full_speed);
@@ -605,12 +609,14 @@ static size_t build_config_descriptor(uint8_t *buf, bool full_speed, bool kbd_on
         fns = 0;
         with_video = false;
     } else if (!s_mouse_only && s_profile_layout == 1) {
-        n += hid_iface_desc(buf + n, 0, 0, 1, 4, s_log_kbd_report_desc,
+        /* Interface 0 is the boot keyboard, interface 1 the boot mouse, and
+         * interfaces 2-3 are non-boot HID++ vendor and digitiser interfaces. */
+        n += hid_iface_desc(buf + n, 0, 1, 1, 0, s_log_kbd_report_desc,
                             sizeof(s_log_kbd_report_desc), 0x81, 0, full_speed);
         n += hid_iface_desc(buf + n, 1, 1, 2, 0, atomic_load(&s_rel_mode) ? s_pointer_rel_report_desc : s_pointer_report_desc,
                             atomic_load(&s_rel_mode) ? sizeof(s_pointer_rel_report_desc) : sizeof(s_pointer_report_desc),
                             0x82, 0, full_speed);
-        n += hid_iface_desc(buf + n, 2, 1, 0, 0, s_log_vendor_report_desc,
+        n += hid_iface_desc(buf + n, 2, 0, 0, 0, s_log_vendor_report_desc,
                             sizeof(s_log_vendor_report_desc), 0x83, 0, full_speed);
         n += hid_iface_desc(buf + n, 3, 0, 0, 0, s_log_dig_report_desc,
                             sizeof(s_log_dig_report_desc), 0x84, 0, full_speed);
@@ -619,6 +625,9 @@ static size_t build_config_descriptor(uint8_t *buf, bool full_speed, bool kbd_on
         with_video = false;
     } else if (s_mouse_only) {
         memcpy(buf + n, k_hid_mouse_only, sizeof(k_hid_mouse_only));
+        if (full_speed) {
+            buf[n + sizeof(k_hid_mouse_only) - 1] = 1;
+        }
         n += sizeof(k_hid_mouse_only);
         ifaces = 1;
         fns = 0;
@@ -819,6 +828,13 @@ uint16_t tud_hid_get_report_cb(uint8_t instance, uint8_t report_id, hid_report_t
         const uint16_t n = reqlen < sizeof(s_pad_last) ? reqlen : sizeof(s_pad_last);
         memcpy(buffer, &s_pad_last, n);
         return n;
+    }
+    /* Bolt's digitiser interface declares Feature report 0x29 (Contact Count
+     * Maximum = 4 contacts); answer it instead of stalling enumeration. */
+    if (s_profile_layout == 1 && instance == s_extra_inst[1] &&
+        report_type == HID_REPORT_TYPE_FEATURE && report_id == 0x29 && reqlen >= 1) {
+        buffer[0] = 4;
+        return 1;
     }
     (void)report_id;
     (void)report_type;
@@ -1821,12 +1837,14 @@ static void send_rel(uint8_t buttons, int32_t dx, int32_t dy, int8_t wheel, int8
         return;
     }
     if (kvm_setting_bool("human_jitter") && (dx || dy)) {
+        /* Zero-mean +/-1 jitter only on deltas larger than 1 px so single-pixel
+         * steps are never swallowed and long moves do not systematically undershoot. */
         const uint32_t rnd = esp_random();
-        if ((rnd & 0x0f) == 0 && dx) {
-            dx += (dx > 0 ? -1 : 1);
+        if ((rnd & 0x0f) == 0 && (dx > 1 || dx < -1) && dx > INT16_MIN && dx < INT16_MAX) {
+            dx += (rnd & 0x100) ? 1 : -1;
         }
-        if ((rnd & 0xf0) == 0 && dy) {
-            dy += (dy > 0 ? -1 : 1);
+        if ((rnd & 0xf0) == 0 && (dy > 1 || dy < -1) && dy > INT16_MIN && dy < INT16_MAX) {
+            dy += (rnd & 0x200) ? 1 : -1;
         }
     }
     rel_mouse_report_t r = {
@@ -1845,7 +1863,8 @@ static void send_keyboard(uint8_t modifier, const uint8_t keycode[HID_KBD_KEYS])
         return;
     }
     if (kvm_setting_bool("human_jitter")) {
-        esp_rom_delay_us(80 + (esp_random() % 420));
+        /* Span 1-2 full-speed USB frames (1 ms SOF) so jitter survives wire quantisation. */
+        esp_rom_delay_us(1000 + (esp_random() % 1500));
     }
     (void)ulTaskNotifyTake(pdTRUE, 0); /* drop any stale completion from a prior timeout */
     for (int attempt = 0; attempt < 2; attempt++) {
@@ -2574,41 +2593,11 @@ void usb_hid_release_console(void)
  */
 static void on_setting(const char *key, void *user)
 {
+    (void)key;
     (void)user;
-    /* "*" is a reset to defaults, which restarts nothing by itself. */
-    if (!key || (strcmp(key, "mouse_mode") != 0 && strcmp(key, "*") != 0) || s_kbd_only ||
-        s_pad == PAD_ALONE || s_mouse_only) {
-        return;
-    }
-    SemaphoreHandle_t mutex = atomic_load(&s_reconnect_mutex);
-    if (!mutex) {
-        return;
-    }
-    xSemaphoreTake(mutex, portMAX_DELAY);
-    /* Read under the mutex: a save and a profile switch can both get here, and
-     * the later one must not leave the older mode. */
-    const bool rel = kvm_setting_int("mouse_mode") == 1;
-    if (atomic_load(&s_rel_mode) == rel) {
-        xSemaphoreGive(mutex);
-        return;
-    }
-    if (s_usb_driver_installed && s_reconnect_timer) {
-        reattach_locked(USB_REATTACH_LONG_MS); /* off the bus before the descriptor changes */
-    }
-    atomic_store(&s_rel_mode, rel);
-    s_carry_x = s_carry_y = 0;
-    const uint32_t ptr = KVM_USB_FN_BIT(KVM_USB_FN_POINTER) | KVM_USB_FN_BIT(KVM_USB_FN_REL_MOUSE);
-    s_fns_on = (s_fns_on & ~ptr) |
-               KVM_USB_FN_BIT(rel ? KVM_USB_FN_REL_MOUSE : KVM_USB_FN_POINTER);
-    build_config_descriptor(s_fs_config_descriptor, true, s_kbd_only, s_pad, s_fns_on, true);
-    build_config_descriptor(s_hs_config_descriptor, false, s_kbd_only, s_pad, s_fns_on, true);
-#if CONFIG_KVM_ENABLE_USB_VIDEO
-    build_config_descriptor(s_fs_config_without_video, true, s_kbd_only, s_pad, s_fns_on, false);
-    build_config_descriptor(s_hs_config_without_video, false, s_kbd_only, s_pad, s_fns_on, false);
-#endif
-    xSemaphoreGive(mutex);
-    ESP_LOGI(TAG, "pointer mode now %s: re-attaching with the %s mouse", rel ? "relative" : "absolute",
-             rel ? "relative" : "absolute");
+    /* Pointer mode is locked to relative in this HID-only firmware; ignore
+     * runtime mouse_mode writes (REST/profile restore) so the device never
+     * re-enumerates with an absolute mouse descriptor. */
 }
 
 /* A serial of the device's own, generated once from the persistent install id
@@ -2620,18 +2609,28 @@ static const char *usb_serial(kvm_usb_serial_t kind)
     kvm_install_id(id);
     if (kind == KVM_USB_SERIAL_APPLE17) {
         static const char alphabet[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        for (size_t i = 0; i < 17; i++) {
-            const size_t a = (i * 2) % KVM_INSTALL_ID_LEN;
-            const size_t b = (i * 2 + 1) % KVM_INSTALL_ID_LEN;
+        uint8_t raw[KVM_INSTALL_ID_LEN / 2] = {0};
+        for (size_t i = 0; i < sizeof(raw); i++) {
             unsigned v = 0;
-            const char pair[3] = {id[a], id[b], 0};
             for (int k = 0; k < 2; k++) {
+                const char c = id[i * 2 + (size_t)k];
                 v <<= 4;
-                v |= pair[k] >= '0' && pair[k] <= '9' ? (unsigned)(pair[k] - '0')
-                     : pair[k] >= 'a' && pair[k] <= 'f' ? (unsigned)(pair[k] - 'a' + 10)
-                                                         : 0u;
+                v |= c >= '0' && c <= '9' ? (unsigned)(c - '0')
+                     : c >= 'a' && c <= 'f' ? (unsigned)(c - 'a' + 10)
+                     : c >= 'A' && c <= 'F' ? (unsigned)(c - 'A' + 10)
+                                            : 0u;
             }
-            serial[i] = alphabet[v % (sizeof(alphabet) - 1)];
+            raw[i] = (uint8_t)v;
+        }
+        /* Mix all 128 bits with FNV-1a per output position so character 16 does
+         * not wrap back to byte 0 and modulo bias is negligible. */
+        uint32_t h = 2166136261u;
+        for (size_t i = 0; i < sizeof(raw); i++) {
+            h = (h ^ raw[i]) * 16777619u;
+        }
+        for (size_t i = 0; i < 17; i++) {
+            h = (h ^ raw[i % sizeof(raw)] ^ (uint32_t)(i + 1)) * 16777619u;
+            serial[i] = alphabet[h % (sizeof(alphabet) - 1)];
         }
         serial[17] = '\0';
         return serial;
@@ -2769,7 +2768,9 @@ esp_err_t usb_hid_init(void)
     build_config_descriptor(s_hs_config_without_video, false, s_kbd_only, s_pad, fns, false);
 #endif
     if (s_kbd_only) {
-        ESP_LOGI(TAG, "USB functions: old BIOS mode - keyboard only, full speed");
+        ESP_LOGI(TAG, "USB functions: keyboard only, full speed");
+    } else if (s_mouse_only) {
+        ESP_LOGI(TAG, "USB functions: relative mouse only, full speed");
     } else if (s_pad == PAD_ALONE) {
         ESP_LOGI(TAG, "USB functions: %s gamepad only, full speed",
                  s_pad_kind == PAD_XINPUT ? "XInput" : s_pad_kind == PAD_XID ? "original Xbox" : "HORI");

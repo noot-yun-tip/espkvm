@@ -4,9 +4,8 @@
  */
 #include "kvm_usb_profiles.h"
 
-/* The first two were captured from the USB dongles on this Mac. The others are
- * from published lsusb/dmesg captures of the real devices. Serial is only set
- * where the real device reports one. */
+/* USB device profiles from real hardware captures. Serial is only set where
+ * the real device reports one. */
 static const kvm_usb_profile_t s_profiles[KVM_USB_PROFILE_COUNT] = {
     {
         .id = "logitech_bolt_receiver",

@@ -14,11 +14,19 @@ static const kvm_display_profile_t s_profiles[KVM_DISPLAY_PROFILE_COUNT] = {
     {"lenovo_e91_b", "Lenovo LEN-E91-B", "LEN", "LEN-E91-B", 0x0005},
 };
 const char *const kvm_display_profile_ids[KVM_DISPLAY_PROFILE_COUNT] = {
-"apple_cinema_hd", "dell_inspiron_3263", "asus_v241fa", "asus_rog_pg248q", "viewsonic_vx2478", "hp_400_g6_aio", "lenovo_e91_b",
+    "apple_cinema_hd", "dell_inspiron_3263", "asus_v241fa", "asus_rog_pg248q",
+    "viewsonic_vx2478", "hp_400_g6_aio", "lenovo_e91_b",
 };
 const char *const kvm_display_profile_labels[KVM_DISPLAY_PROFILE_COUNT] = {
-"Apple Cinema HD", "Dell Inspiron 3263", "ASUS V241FA", "ASUS ROG PG248Q", "ViewSonic VX2478-2", "HP 400 G6 AiO", "Lenovo LEN-E91-B",
+    "Apple Cinema HD", "Dell Inspiron 3263", "ASUS V241FA", "ASUS ROG PG248Q",
+    "ViewSonic VX2478-2", "HP 400 G6 AiO", "Lenovo LEN-E91-B",
 };
+_Static_assert(sizeof(kvm_display_profile_ids) / sizeof(kvm_display_profile_ids[0]) ==
+                   KVM_DISPLAY_PROFILE_COUNT,
+               "display profile id count");
+_Static_assert(sizeof(kvm_display_profile_labels) / sizeof(kvm_display_profile_labels[0]) ==
+                   KVM_DISPLAY_PROFILE_COUNT,
+               "display profile label count");
 const kvm_display_profile_t *kvm_display_profile(size_t index)
 {
     return index < KVM_DISPLAY_PROFILE_COUNT ? &s_profiles[index] : &s_profiles[0];
