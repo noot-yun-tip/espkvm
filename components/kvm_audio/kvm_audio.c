@@ -481,7 +481,8 @@ esp_err_t kvm_audio_init(void)
     if (!s_mu || !s_stamps || !s_work || opus_init() != ESP_OK) {
         return ESP_ERR_NO_MEM;
     }
-    s_usb = kvm_setting_bool("aud_usb");
+    /* usb_hid_init() never adds the USB speaker: the USB device is HID only. */
+    s_usb = false;
     if (!s_usb && kvm_setting_bool("aud_enable")) {
         /* Take the DMA buffers now, at 48 kHz, the usual HDMI rate; the task
          * owns the channel from here on. */
