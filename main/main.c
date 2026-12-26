@@ -178,69 +178,10 @@ static void on_setting_changed(const char *key, void *user)
  */
 static void apply_media_selection(void)
 {
-    /* Reserved names: "@rescue" is the on-flash image, "@wholesd" the whole card,
-     * "@url" the image at msc_url, "@browser" a file a console tab serves. Any
-     * other name is a file on the card. */
-    static char prev_image[64] = "";
-    const char *image = kvm_setting_str("msc_image");
-    const bool want = kvm_setting_bool("msc_enable") && image && image[0];
-    const char *effective = want ? image : "";
-
-    /* Coming out of the whole-card passthrough: the target may have written the
-     * card, so re-read its filesystem before we touch it again. */
-    if (strcmp(prev_image, "@wholesd") == 0 && strcmp(effective, "@wholesd") != 0) {
-        kvm_storage_reread();
-    }
-    snprintf(prev_image, sizeof(prev_image), "%s", effective);
-
-    kvm_storage_status_t sd;
-    kvm_storage_status(&sd);
     /* usb_hid_init() never adds the drive: the USB device is HID only. */
     kvm_cap_report(KVM_CAP_MSC, false, "This firmware shows the target a keyboard and mouse only.");
-
-    /* An image at a URL opens on a task of its own, and may arrive later. */
-    if (want && strcmp(image, "@url") == 0) {
-        const bool cdrom = kvm_storage_image_is_cdrom(image);
-        kvm_media_eject();
-        kvm_url_media_select(kvm_setting_str("msc_url"), cdrom);
-        usb_hid_msc_set_type(cdrom);
-        return;
-    }
     kvm_url_media_select("", false);
-
-    /* A tab puts its file in itself (media_ws.c). Without one serving, after a
-     * restart for one, the drive is empty. */
-    if (want && strcmp(image, "@browser") == 0) {
-        if (!kvm_browser_media_inserted()) {
-            kvm_media_eject();
-            usb_hid_msc_set_type(false);
-        }
-        return;
-    }
-
-    esp_err_t err;
-    kvm_media_source_t src;
-    if (want && strcmp(image, "@rescue") == 0) {
-        err = kvm_storage_source_rescue(kvm_storage_image_is_cdrom(image), &src);
-    } else if (want && strcmp(image, "@wholesd") == 0 && sd.mounted) {
-        err = kvm_storage_source_whole_card(&src);
-    } else if (want && sd.mounted) {
-        err = kvm_storage_source_image(image, kvm_storage_image_is_cdrom(image), &src);
-    } else {
-        kvm_media_eject();
-        usb_hid_msc_set_type(false);
-        return;
-    }
-    if (err == ESP_OK) {
-        err = kvm_media_insert(&src);
-    }
-    if (err != ESP_OK) {
-        ESP_LOGW(TAG, "cannot offer media '%s': %s", image, esp_err_to_name(err));
-        kvm_media_eject();
-        usb_hid_msc_set_type(false);
-        return;
-    }
-    usb_hid_msc_set_type(src.cdrom);
+    kvm_media_eject();
 }
 
 /*

@@ -2727,10 +2727,10 @@ esp_err_t usb_hid_init(void)
         s_extra_inst[1] = 3;
         s_extra_desc[1] = s_log_dig_report_desc;
     }
-    s_string_descriptor[1] = profile->manufacturer;
+    s_string_descriptor[1] = profile->manufacturer[0] ? profile->manufacturer : NULL;
     s_string_descriptor[2] = profile->product;
     s_kvm_device_desc.iManufacturer = profile->manufacturer[0] ? 1 : 0;
-    s_string_descriptor[3] = profile->serial != KVM_USB_SERIAL_NONE ? usb_serial(profile->serial) : "";
+    s_string_descriptor[3] = profile->serial != KVM_USB_SERIAL_NONE ? usb_serial(profile->serial) : NULL;
     snprintf(s_msc_cust_vendor, sizeof(s_msc_cust_vendor), "%-8.8s", profile->manufacturer);
     snprintf(s_msc_cust_product, sizeof(s_msc_cust_product), "%-16.16s", profile->product);
     /* The speaker: not on the old-BIOS keyboard or a pad alone, which must
@@ -2757,8 +2757,7 @@ esp_err_t usb_hid_init(void)
                        "USB screen sharing does not work with the old BIOS keyboard, a mouse-only build or a pad-only gamepad.");
     } else if (!with_video) {
         kvm_cap_report(KVM_CAP_USB_VIDEO, false,
-                       "No USB endpoint is left for USB screen sharing. Turn off the gamepad, "
-                       "the serial port or virtual media.");
+                       "This firmware shows the target a keyboard and mouse only.");
     }
 #endif
     build_config_descriptor(s_fs_config_descriptor, true, s_kbd_only, s_pad, fns, true);
@@ -2830,8 +2829,10 @@ esp_err_t usb_hid_init(void)
         d->bDeviceProtocol = MISC_PROTOCOL_IAD;
     }
     tusb_cfg.descriptor.full_speed_config = s_fs_config_descriptor;
+    /* Only register the device strings the active profile uses so probing
+     * higher indices stalls instead of returning unused ESP-KVM labels. */
     tusb_cfg.descriptor.string = s_string_descriptor;
-    tusb_cfg.descriptor.string_count = sizeof(s_string_descriptor) / sizeof(s_string_descriptor[0]);
+    tusb_cfg.descriptor.string_count = profile->serial != KVM_USB_SERIAL_NONE ? 4 : 3;
 #if (TUD_OPT_HIGH_SPEED)
     tusb_cfg.descriptor.high_speed_config = s_hs_config_descriptor;
 #endif

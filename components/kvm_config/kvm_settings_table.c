@@ -611,7 +611,6 @@ static const kvm_setting_t s_settings[] = {
         .min = 10, .max = 400, .def = 100, .requires_cap = KVM_CAP_HID,
         .flags = KVM_SF_PROFILE,
         .unit = "%",
-        .visible_key = "mouse_mode", .visible_val = 1,
     },
     {
         .key = "jiggle_s", .section = "input", .group = "Pointer", .type = KVM_VT_INT,
